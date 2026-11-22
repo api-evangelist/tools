@@ -30,7 +30,7 @@ For a tool that is also spec-linked, the curated profile owns `description`, `we
 This script only ever writes the demand fields on those entries.
 
     sync_demand.py --dry
-    sync_demand.py --quarter q3-2026
+    sync_demand.py --quarter q4-2026   # default: insights-work QUARTER
 """
 import argparse
 import collections
@@ -44,6 +44,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 STORE = os.path.join(REPO, "_store")
 VOCAB = os.path.abspath(os.path.join(REPO, "..", "..", "insights-work", "_data", "tools.yml"))
+# The quarter is insights-work's to declare (harvest_common.QUARTER), never a literal here: a
+# hard-coded default relabelled all 542 Q4 counts as q3-2026 on 2026-11-22.
+HARVEST = os.path.abspath(os.path.join(REPO, "..", "..", "insights-work", "scripts", "harvest", "harvest_common.py"))
+
+
+def current_quarter():
+    m = re.search(r'^QUARTER\s*=\s*"([^"]+)"', open(HARVEST).read(), re.M)
+    if not m:
+        sys.exit(f"cannot read QUARTER from {HARVEST}; pass --quarter")
+    return m.group(1)
 
 
 def norm(s):
@@ -60,10 +70,11 @@ def exact(s):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry", action="store_true")
-    ap.add_argument("--quarter", default="q3-2026")
+    ap.add_argument("--quarter", default=None, help="default: QUARTER in insights-work harvest_common.py")
     ap.add_argument("--basis", default=("uncapped full-corpus read, hardened word-boundary matcher, "
                                         "qualified corpora only"))
     a = ap.parse_args()
+    a.quarter = a.quarter or current_quarter()
 
     if not os.path.exists(VOCAB):
         print(f"vocabulary not found: {VOCAB}")
